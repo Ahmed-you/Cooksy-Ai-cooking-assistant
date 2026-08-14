@@ -1,195 +1,137 @@
-function RecipeDetailsModal({ recipe, onClose, onStartCooking }) {
-  if (!recipe) return null;
+import { useEffect, useState } from "react";
+import { cooksyApi } from "../../api/cooksyApi";
+import { Link, useRouter } from "../../router";
+import { useCooksy } from "../../state";
+import { Alert, AppShell, FavoriteButton, Icon, PageLoading } from "../ui";
 
-  const ingredients = collectIngredients(recipe);
-  const aboutRecipe = generateAboutRecipe(recipe);
+function Fact({ icon, label, value }) {
+  return <div className="recipe-fact"><span><Icon name={icon}/></span><div><small>{label}</small><strong>{value}</strong></div></div>;
+}
+
+function nutrientLabel(name) {
+  return name.charAt(0).toUpperCase() + name.slice(1).replaceAll("_", " ");
+}
+
+export function RecipePage({ recipeId }) {
+  const [recipe, setRecipe] = useState(null);
+  const [servings, setServings] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [checkedIngredients, setCheckedIngredients] = useState(() => new Set());
+  const { user } = useCooksy();
+  const { pathname, navigate } = useRouter();
+
+  useEffect(() => {
+    let active = true;
+    cooksyApi
+      .recipe(recipeId)
+      .then((data) => {
+        if (active) {
+          setRecipe(data.recipe);
+          setServings(data.recipe.servings || 1);
+          setError("");
+        }
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [recipeId]);
+
+  if (loading) return <AppShell><PageLoading label="Plating your recipe..."/></AppShell>;
+  if (error || !recipe) return <AppShell><main className="content-page"><Alert>{error || "Recipe not found."}</Alert><button className="secondary-button" onClick={() => navigate("/search")}>Back to recipes</button></main></AppShell>;
+  if (Number(recipe.id) !== Number(recipeId)) return <AppShell><main className="content-page"><Alert>Recipe not found.</Alert><button className="secondary-button" onClick={() => navigate("/search")}>Back to recipes</button></main></AppShell>;
+
+  const nutrition = Object.entries(recipe.nutrition || {});
+  const baseServings = recipe.servings || 1;
+  const startCooking = () => navigate(`/recipes/${recipe.id}/cook`);
+  const saveAction = () => {
+    if (!user) navigate(`/login?returnTo=${encodeURIComponent(pathname)}`);
+  };
+  const toggleIngredient = (key) => {
+    setCheckedIngredients((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
 
   return (
-    <div className="modal recipeDetails">
-      <div className="modal-content">
-        <div
-          className="panner-container"
-          style={{
-            backgroundImage: `url(${getHighResImage(recipe.image)})`,
-          }}
-        >
-          <button
-            className="return-icon recipeDetails-returnBTN"
-            onClick={onClose}
-            aria-label="Close recipe details"
-          >
-            <svg
-              width="37"
-              height="37"
-              viewBox="0 0 37 37"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <circle
-                className="icon-bg"
-                cx="18.5"
-                cy="18.5"
-                r="18.5"
-                fill="#ffefdc"
-              />
-              <path
-                d="M20.4324 10.4929L12.8597 18.1658"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-              />
-              <path
-                d="M20.5914 25.5713L12.8598 18.1657"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-        </div>
-
-        <div className="about-recipe-container">
-          <div className="floating-island">
-            <h1 className="title">{recipe.title}</h1>
-
-            <div className="line"></div>
-
-            <div className="recipe-info-icons-container">
-              <div className="vegetarian-container">
-                <img src="/imgs/vegetarianIcon.svg" alt="Vegetarian" />
-                <div>{recipe.vegetarian ? "Vegetarian" : "Not Vegetarian"}</div>
-              </div>
-
-              <div className="servings-container">
-                <img width="40" src="/imgs/serving.png" alt="Servings" />
-                <div>{recipe.servings || "?"} Servings</div>
-              </div>
-
-              <div className="likes-container">
-                <img src="/imgs/like.svg" alt="Likes" />
-                <div>{recipe.aggregateLikes || 0} Likes</div>
-              </div>
+    <AppShell>
+      <main className="recipe-page">
+        <Link className="back-link" to="/search"><Icon name="arrowLeft" size={17}/>Back to recipe results</Link>
+        <section className="recipe-hero">
+          <div className="recipe-hero__image"><img src={recipe.image || "/imgs/noImageFound.png"} alt={recipe.title}/></div>
+          <div className="recipe-hero__info">
+            <div className="tag-row">
+              {recipe.vegetarian && <span><Icon name="leaf" size={15}/>Vegetarian</span>}
+              {recipe.gluten_free && <span>Gluten free</span>}
+              {(recipe.cuisines || []).slice(0, 2).map((cuisine) => <span key={cuisine}>{cuisine}</span>)}
+              {!recipe.vegetarian && !recipe.gluten_free && !(recipe.cuisines || []).length && <span>Cooksy pick</span>}
+            </div>
+            <h1>{recipe.title}</h1>
+            <p>{recipe.summary || "A flavorful recipe selected to match your cooking request."}</p>
+            <div className="recipe-facts">
+              <Fact icon="clock" label="Prep & cook" value={recipe.ready_in_minutes ? `${recipe.ready_in_minutes} min` : "Flexible"}/>
+              <Fact icon="servings" label="Serves" value={recipe.servings || "Varies"}/>
+              <Fact icon="calories" label="Calories" value={recipe.calories ? `${Math.round(recipe.calories)} kcal` : "See nutrition"}/>
+            </div>
+            <div className="recipe-actions">
+              <button className="primary-button" onClick={startCooking}><span>Start cooking</span><Icon name="arrowRight"/></button>
+              <span onClick={saveAction} role="presentation"><FavoriteButton recipe={recipe} className="favorite-button--labeled"/></span>
             </div>
           </div>
+        </section>
 
-          <div className="about-recipe-description-container">
-            <div className="about-recipe-title">About Recipe</div>
-            <div className="about-recipe-text">{aboutRecipe}</div>
-          </div>
-        </div>
-
-        {ingredients.length > 0 && (
-          <div className="ingredients-container">
-            <div className="ingredients-title">Ingredients</div>
-
-            <div className="ingredients-imgs-container">
-              {ingredients.map((ingredient) => (
-                <div
-                  className="ingredient"
-                  key={ingredient.id || ingredient.name}
-                >
-                  <div className="ingredient-img">
-                    <img
-                      src={getIngredientImage(ingredient)}
-                      alt={getIngredientName(ingredient)}
-                      onError={(event) => {
-                        event.currentTarget.src = "/imgs/noImageFound.png";
-                      }}
-                    />
-                  </div>
-
-                  <div className="ingredient-name">
-                    {getIngredientName(ingredient)}
-                  </div>
-                </div> 
-              ))}
-            </div>
-
-            <div className="button-container">
-              <div
-                className="start-cooking-button"
-                onClick={() => onStartCooking(recipe)}
-              >
-                <p>Start Cooking</p>
-                <img src="/imgs/send-icon-noBG.svg" alt="" />
+        <section className="recipe-body">
+          <div className="recipe-body__main">
+            <section className="recipe-section">
+              <div className="recipe-section__heading">
+                <div><h2>Ingredients</h2><p className="ingredient-helper">Check off ingredients as you gather them.</p></div>
+                <div className="serving-control" aria-label="Recipe servings">
+                  <button type="button" aria-label="Decrease servings" onClick={() => setServings((current) => Math.max(1, current - 1))}>−</button>
+                  <span>{servings}</span>
+                  <button type="button" aria-label="Increase servings" onClick={() => setServings((current) => Math.min(20, current + 1))}>+</button>
+                </div>
               </div>
-            </div>
+              <div className="ingredient-list">
+                {(recipe.ingredients || []).map((ingredient, index) => {
+                  const key = `${ingredient.id}-${index}`;
+                  return (
+                  <label className={`ingredient-row ${checkedIngredients.has(key) ? "is-checked" : ""}`} key={key}>
+                    <input type="checkbox" checked={checkedIngredients.has(key)} onChange={() => toggleIngredient(key)}/>
+                    <span>{ingredient.amount != null
+                      ? `${Math.round((ingredient.amount * servings / baseServings) * 100) / 100}${ingredient.unit ? ` ${ingredient.unit}` : ""} ${ingredient.name}`
+                      : ingredient.original || ingredient.name}</span>
+                  </label>
+                )})}
+              </div>
+            </section>
+            <section className="recipe-section instructions-preview">
+              <h2>Instructions</h2>
+              {(recipe.instructions || []).length ? recipe.instructions.map((step) => (
+                <div className="instruction-row" key={step.number}><strong>{step.number}</strong><div><h3>{step.step.split(/[.!?]/)[0] || `Step ${step.number}`}</h3><p>{step.step}</p></div></div>
+              )) : <p className="muted-copy">Step-by-step instructions are not available for this recipe.</p>}
+            </section>
           </div>
-        )}
-      </div>
-    </div>
+          <aside className="recipe-sidebar">
+            <section className="nutrition-card">
+              <p className="eyebrow">PER SERVING</p>
+              <h2>Nutrition</h2>
+              {nutrition.length ? <div className="nutrition-list">{nutrition.filter(([name]) => ["calories", "protein", "carbohydrates", "fat"].includes(name)).map(([name, nutrient]) => <div key={name}><span>{name === "carbohydrates" ? "Carbs" : nutrientLabel(name)}</span><strong>{nutrient.amount ?? "-"} {nutrient.unit}</strong></div>)}</div> : <p className="muted-copy">Nutrition details were not provided for this recipe.</p>}
+            </section>
+            <section className="source-card"><Icon name="sparkle"/><div><h3>Cook&apos;s Tip</h3><p>For an extra kick, add a pinch of red chili flakes or a little freshly cracked pepper before serving.</p></div></section>
+          </aside>
+        </section>
+      </main>
+    </AppShell>
   );
 }
 
-function getHighResImage(image) {
-  if (!image) return "/imgs/noImageFound.png";
-  return image.replace(/-\d+x\d+\.jpg$/, "-636x393.jpg");
-}
-
-function stripHtml(htmlText = "") {
-  return htmlText.replace(/<[^>]*>/g, "");
-}
-
-function generateAboutRecipe(recipe) {
-  const summary = stripHtml(recipe.summary || "");
-
-  const calories = summary.match(/(\d+)\s*calories/i);
-  const protein = summary.match(/(\d+)g\s*of\s*protein/i);
-  const fat = summary.match(/(\d+)g\s*of\s*fat/i);
-
-  const parts = [];
-
-  if (calories) parts.push(`${calories[1]} calories`);
-  if (protein) parts.push(`${protein[1]}g of protein`);
-  if (fat) parts.push(`${fat[1]}g of fat`);
-
-  let about = "";
-
-  if (parts.length > 0) {
-    about += `Each serving contains ${parts.join(", ")}. `;
-  }
-
-  if (recipe.servings) {
-    about += `Serves ${recipe.servings} people. `;
-  }
-
-  if (recipe.pricePerServing) {
-    const dollars = (recipe.pricePerServing / 100).toFixed(2);
-    about += `Costs about $${dollars} per serving.`;
-  }
-
-  return about || summary || "No recipe description available.";
-}
-
-function collectIngredients(recipe) {
-  const steps = recipe.analyzedInstructions?.[0]?.steps || [];
-  const ingredientsMap = new Map();
-
-  steps.forEach((step) => {
-    step.ingredients?.forEach((ingredient) => {
-      const key = ingredient.id || ingredient.name || ingredient.localizedName;
-
-      if (!ingredientsMap.has(key)) {
-        ingredientsMap.set(key, ingredient);
-      }
-    });
-  });
-
-  return Array.from(ingredientsMap.values());
-}
-
-function getIngredientName(ingredient) {
-  return ingredient.localizedName || ingredient.name || "Ingredient";
-}
-
-function getIngredientImage(ingredient) {
-  if (!ingredient.image) return "/imgs/noImageFound.png";
-
-  if (ingredient.image.startsWith("http")) {
-    return ingredient.image;
-  }
-
-  return `https://spoonacular.com/cdn/ingredients_250x250/${ingredient.image}`;
-}
-
-export default RecipeDetailsModal;
+export default RecipePage;

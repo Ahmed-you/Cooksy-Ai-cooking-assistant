@@ -33,15 +33,30 @@ return [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
-  
+
     ],
 
     'gemini' => [
         'api_key' => env('GEMINI_API_KEY'),
-        'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
-],
+        'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+        'fallback_model' => env('GEMINI_FALLBACK_MODEL'),
+    ],
 
-'spoonacular' => [
-    'api_key' => env('SPOONACULAR_API_KEY'),
-],
+    'openrouter' => [
+        'api_key' => env('OPENROUTER_API_KEY'),
+        'model' => env('OPENROUTER_MODEL', 'openrouter/free'),
+        'site_url' => env('OPENROUTER_SITE_URL', env('FRONTEND_URL', 'http://127.0.0.1:5173')),
+        'app_name' => env('OPENROUTER_APP_NAME', 'Cooksy'),
+    ],
+
+    'spoonacular' => [
+        'api_key' => env('SPOONACULAR_API_KEY'),
+    ],
+
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI'),
+        'ca_bundle' => env('GOOGLE_CA_BUNDLE', storage_path('certs/cacert.pem')),
+    ],
 ];
