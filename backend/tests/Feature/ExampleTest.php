@@ -94,6 +94,28 @@ class ExampleTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_registration_can_retry_an_existing_unverified_account(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create([
+            'name' => 'First Attempt',
+            'email' => 'retry@example.com',
+            'email_verified_at' => null,
+        ]);
+
+        $this->postJson('/api/register', [
+            'name' => 'Retry User',
+            'email' => 'retry@example.com',
+            'password' => 'updated123',
+            'password_confirmation' => 'updated123',
+        ])->assertCreated()
+            ->assertJsonPath('verification_required', true);
+
+        $this->assertDatabaseCount('users', 1);
+        $this->assertSame('Retry User', $user->fresh()->name);
+        Notification::assertSentTo($user, EmailVerificationCodeNotification::class);
+    }
+
     public function test_protected_features_require_authentication(): void
     {
         $this->getJson('/api/favorites')->assertUnauthorized();

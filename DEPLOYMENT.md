@@ -81,7 +81,18 @@ SPOONACULAR_API_KEY
 
 ### Email verification
 
-Railway Free, Trial, and Hobby plans block outbound SMTP. On those plans, use an HTTPS transactional mail transport such as Resend rather than Gmail SMTP. Laravel's Resend transport requires its PHP package and a verified sender domain before arbitrary customer addresses can receive mail.
+Railway Free, Trial, and Hobby plans block outbound SMTP. Cooksy therefore includes a direct Brevo HTTPS transport for verification codes. Create a Brevo API key and verify the sender address or domain in Brevo, then configure:
+
+```text
+MAIL_MAILER=brevo
+BREVO_API_KEY
+MAIL_FROM_ADDRESS
+MAIL_FROM_NAME
+```
+
+The optional `BREVO_CONNECT_TIMEOUT`, `BREVO_TIMEOUT`, and `BREVO_ATTEMPTS` variables default to 5 seconds, 8 seconds, and two total attempts. Keep the defaults unless there is a measured need to change them.
+
+Resend is also possible if its Laravel transport package and a verified sender domain are configured.
 
 For an HTTPS Resend deployment, configure:
 
@@ -101,6 +112,7 @@ MAIL_HOST
 MAIL_PORT
 MAIL_USERNAME
 MAIL_PASSWORD
+MAIL_TIMEOUT
 MAIL_FROM_ADDRESS
 MAIL_FROM_NAME
 ```

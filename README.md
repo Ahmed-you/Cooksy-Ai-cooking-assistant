@@ -32,6 +32,24 @@ New email/password accounts receive a six-digit, one-time verification code. Cod
 
 This verification is for accounts registered with email and password; it is separate from Google sign-in. The default local mailer writes messages to `backend/storage/logs/laravel.log` and **does not deliver them**. Cooksy now rejects registration with `EMAIL_DELIVERY_NOT_CONFIGURED` while a non-delivery mailer is active, instead of falsely claiming that a code was sent.
 
+### Deliver verification codes with Brevo on Railway Hobby
+
+Railway Hobby blocks outbound SMTP, so Gmail and SMTP relay settings cannot deliver from the deployed app. Cooksy includes a direct Brevo HTTPS transport that works without an SMTP connection.
+
+1. Create a Brevo account at [brevo.com](https://www.brevo.com/).
+2. In Brevo's sender settings, add and verify the email address or domain Cooksy will send from.
+3. Open **SMTP & API > API Keys**, create an API key, and copy it immediately.
+4. Configure these private variables on the Railway Laravel service:
+
+```dotenv
+MAIL_MAILER=brevo
+MAIL_FROM_ADDRESS=your-verified-sender@example.com
+MAIL_FROM_NAME="Cooksy"
+BREVO_API_KEY=xkeysib-your-private-api-key
+```
+
+Cooksy posts verification messages to Brevo's HTTPS transactional-email endpoint with short connection/request timeouts and one retry for connection errors, rate limits, or server failures. Do not add the API key to Vite variables or commit it to Git.
+
 ### Deliver verification codes with Resend
 
 Resend's free plan is suitable for development and a graduation-project launch. To send to arbitrary customer addresses, Resend requires a domain you own and can configure.
@@ -49,6 +67,7 @@ MAIL_HOST=smtp.resend.com
 MAIL_PORT=587
 MAIL_USERNAME=resend
 MAIL_PASSWORD=re_your_resend_api_key
+MAIL_TIMEOUT=10
 MAIL_FROM_ADDRESS=verify@updates.yourdomain.com
 MAIL_FROM_NAME="Cooksy"
 ```
@@ -68,6 +87,7 @@ MAIL_HOST=smtp.gmail.com
 MAIL_PORT=587
 MAIL_USERNAME=your-address@gmail.com
 MAIL_PASSWORD=your-16-character-app-password
+MAIL_TIMEOUT=10
 MAIL_FROM_ADDRESS=your-address@gmail.com
 MAIL_FROM_NAME="Cooksy"
 ```

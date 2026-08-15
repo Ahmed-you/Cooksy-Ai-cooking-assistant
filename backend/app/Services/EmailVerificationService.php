@@ -14,6 +14,8 @@ class EmailVerificationService
 
     public const MAX_ATTEMPTS = 5;
 
+    public function __construct(private readonly BrevoEmailService $brevoEmail) {}
+
     public function assertDeliveryConfigured(): void
     {
         $mailer = (string) config('mail.default', 'log');
@@ -27,7 +29,11 @@ class EmailVerificationService
         }
 
         $from = strtolower(trim((string) config('mail.from.address')));
-        if ($from === '' || str_ends_with($from, '@example.com')) {
+        if ($from === '' || str_ends_with($from, '@example.com') || filter_var($from, FILTER_VALIDATE_EMAIL) === false) {
+            throw new EmailDeliveryNotConfiguredException;
+        }
+
+        if ($mailer === 'brevo' && trim((string) config('services.brevo.api_key')) === '') {
             throw new EmailDeliveryNotConfiguredException;
         }
 
@@ -59,6 +65,12 @@ class EmailVerificationService
             'attempts' => 0,
             'sent_at' => now(),
         ]);
+
+        if (config('mail.default') === 'brevo') {
+            $this->brevoEmail->sendVerificationCode($user, $code, self::EXPIRES_IN_MINUTES);
+
+            return;
+        }
 
         $user->notify(new EmailVerificationCodeNotification($code, self::EXPIRES_IN_MINUTES));
     }

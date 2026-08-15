@@ -24,30 +24,38 @@ class AuthController extends Controller
         $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'email' => ['required', 'email', 'max:255'],
             'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
         ]);
+
+        $user = User::where('email', $validated['email'])->first();
+        if ($user?->hasVerifiedEmail()) {
+            throw ValidationException::withMessages([
+                'email' => ['An account already exists for this email address.'],
+            ]);
+        }
 
         try {
             $this->emailVerification->assertDeliveryConfigured();
         } catch (EmailDeliveryNotConfiguredException) {
             return response()->json([
-                'message' => 'Email delivery is not configured yet. Add the Resend or SMTP credentials to backend/.env, then try again.',
+                'message' => 'Email delivery is not configured yet. Add the Brevo, Resend, or SMTP credentials, then try again.',
                 'code' => 'EMAIL_DELIVERY_NOT_CONFIGURED',
             ], 503);
         }
 
-        $user = User::create([
+        $user ??= new User;
+        $user->forceFill([
             'name' => $validated['name'],
-            'email' => strtolower($validated['email']),
+            'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
-        ]);
+        ])->save();
 
         try {
             $this->emailVerification->issue($user);
         } catch (EmailDeliveryNotConfiguredException) {
             return response()->json([
-                'message' => 'Email delivery is not configured yet. Add the Resend or SMTP credentials to backend/.env, then request a new code.',
+                'message' => 'Email delivery is not configured yet. Add the Brevo, Resend, or SMTP credentials, then request a new code.',
                 'code' => 'EMAIL_DELIVERY_NOT_CONFIGURED',
                 'verification_required' => true,
                 'email' => $user->email,
