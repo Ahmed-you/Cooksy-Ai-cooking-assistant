@@ -1,7 +1,7 @@
 :{$PORT} {
 	encode zstd gzip
 
-	@backend path /api/* /sanctum/* /auth/* /up
+	@backend path /api/* /sanctum/* /auth/google/redirect /auth/google/callback /up
 	handle @backend {
 		reverse_proxy {$BACKEND_URL}
 	}
@@ -12,4 +12,3 @@
 		file_server
 	}
 }
-
