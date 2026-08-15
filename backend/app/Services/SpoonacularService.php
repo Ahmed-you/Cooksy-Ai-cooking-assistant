@@ -5,6 +5,7 @@ namespace App\Services;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class SpoonacularService
@@ -87,7 +88,10 @@ class SpoonacularService
             if ($recipeName === '') {
                 throw new RuntimeException('A recipe name is required for recipe-name search.');
             }
-            $params['query'] = $recipeName;
+            // Spoonacular misses valid matches for some accented dish names.
+            // Keep the accented name in Cooksy, but search the provider with
+            // an equivalent ASCII query.
+            $params['query'] = Str::ascii($recipeName);
             $modifiers = array_values(array_filter($extraction['ingredients'] ?? []));
             if ($modifiers !== []) {
                 $params['includeIngredients'] = implode(',', $modifiers);

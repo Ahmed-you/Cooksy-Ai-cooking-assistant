@@ -1,0 +1,13 @@
+node_modules/
+dist/
+e2e/
+playwright.config.js
+src/**/*.test.js
+src/**/*.test.jsx
+src/test/
+src/assets/
+public/imgs/butter.png
+public/imgs/cooksy.png
+public/imgs/pannar.png
+public/imgs/serving.png
+public/imgs/vegetarianIcon.svg

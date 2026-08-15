@@ -543,6 +543,17 @@ class ExampleTest extends TestCase
         $this->assertArrayNotHasKey('query', $byIngredients);
     }
 
+    public function test_recipe_name_search_transliterates_diacritics_for_spoonacular(): void
+    {
+        $params = (new SpoonacularService)->buildSearchParameters([
+            'search_mode' => 'recipe_name',
+            'recipe_name' => 'Crème brûlée',
+            'ingredients' => [],
+        ]);
+
+        $this->assertSame('Creme brulee', $params['query']);
+    }
+
     public function test_spoonacular_broadens_an_overly_specific_zero_result_query(): void
     {
         config(['services.spoonacular.api_key' => 'test-key']);
